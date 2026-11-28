@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mdr@system:~$ terminal</title>
+  <style>
+    :root {
+      --bg: #0a0c10;
+      --panel: #0d1117;
+      --bar: #161b22;
+      --green: #00ff66;
+      --cyan: #00e5ff;
+      --red: #ff5f56;
+      --muted: #8b949e;
+      --text: #e6edf3;
+      --border: #21262d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    body {
+      position: relative;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      background: var(--bar);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .dots { display: flex; gap: 6px; flex-shrink: 0; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .red { background: #ff5f56; }
+    .yellow { background: #ffbd2e; }
+    .green { background: #27c93f; }
+    .title-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #terminal {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 14px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overflow-wrap: anywhere;
+    }
+    .line { margin-bottom: 8px; }
+    .prompt {
+      color: var(--green);
+      font-weight: bold;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cmd-text { color: var(--cyan); }
+    .highlight { color: var(--green); }
+    .err-text { color: var(--red); }
+    .dim { color: var(--muted); }
+    .box {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      padding: 10px 12px;
+      margin: 6px 0;
+      border-radius: 6px;
+    }
+    .box div { margin: 2px 0; }
+
+    .quick-bar {
+      display: flex;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .quick-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      background: var(--bar);
+      color: var(--cyan);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .chip:hover { border-color: var(--cyan); }
+    .chip:active { background: var(--green); color: #000; border-color: var(--green); }
+
+    .input-area {
+      display: flex;
+      align-items: center;
+      padding: 11px 14px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #cmd-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+      margin-left: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="dots">
+      <span class="dot red"></span>
+      <span class="dot yellow"></span>
+      <span class="dot green"></span>
+    </div>
+    <span class="title-text">mdr@ghazali-os: ~ (bash)</span>
+    <span>v2.6</span>
+  </div>
+
+  <div id="terminal" role="log" aria-live="polite"></div>
+
+  <div class="quick-bar" aria-label="Quick commands">
+    <button type="button" class="chip" data-cmd="help">help</button>
+    <button type="button" class="chip" data-cmd="whoami">whoami</button>
+    <button type="button" class="chip" data-cmd="stats">stats</button>
+    <button type="button" class="chip" data-cmd="skills">skills</button>
+    <button type="button" class="chip" data-cmd="gaming">gaming</button>
+    <button type="button" class="chip" data-cmd="history">history</button>
+    <button type="button" class="chip" data-cmd="clear">clear</button>
+  </div>
+
+  <div class="input-area">
+    <label for="cmd-input" class="prompt">guest@mdr:~$</label>
+    <input type="text" id="cmd-input" placeholder="Type a command or tap above..." autocomplete="off" autocapitalize="none" spellcheck="false">
+  </div>
+
+  <script>
+    (function () {
+      const terminal = document.getElementById('terminal');
+      const input = document.getElementById('cmd-input');
+      const chips = document.querySelectorAll('.chip[data-cmd]');
+
+      const history = [];
+      let historyIndex = -1;
+      let bootTimers = [];
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      const commands = {
+        help: `
+          <div class="box">
+            <div><span class="highlight">Available commands:</span></div>
+            <div><span class="cmd-text">whoami</span>  - Developer identity &amp; target</div>
+            <div><span class="cmd-text">stats</span>   - School &amp; exam standing</div>
+            <div><span class="cmd-text">skills</span>  - Coding, editing &amp; tools</div>
+            <div><span class="cmd-text">gaming</span>  - Free Fire &amp; guild info</div>
+            <div><span class="cmd-text">history</span> - Show entered commands</div>
+            <div><span class="cmd-text">sudo</span>    - Request root access</div>
+            <div><span class="cmd-text">clear</span>   - Clear terminal screen</div>
+          </div>`,
+        whoami: `
+          <div class="box">
+            <div><span class="highlight">USER:</span> Mudassir Rahman (MDR)</div>
+            <div><span class="highlight">BASE:</span> Buner, KPK</div>
+            <div><span class="highlight">ROLE:</span> Student Builder &amp; Video Editor</div>
+            <div><span class="cmd-text">TARGET:</span> CS / AI / SE @ QAU Islamabad</div>
+          </div>`,
+        stats: `
+          <div class="box">
+            <div><span class="highlight">[OK] SCHOOL:</span> Ghazali School &amp; College</div>
+            <div><span class="highlight">[OK] GRADE:</span> 8th (Studying Grade 9 KPK syllabus)</div>
+            <div><span class="highlight">[OK] RANK:</span> #07 (Tied)</div>
+            <div><span class="highlight">[OK] STATUS:</span> Active &amp; shipping</div>
+          </div>`,
+        skills: `
+          <div class="box">
+            <div><span class="highlight">WEB/CODE:</span> HTML5, CSS3, JavaScript, Python</div>
+            <div><span class="highlight">EDITS:</span> CapCut, YouCut, Canva (MDR Archives)</div>
+            <div><span class="highlight">TOOLS:</span> GitHub Pages, CLI &amp; network setup</div>
+          </div>`,
+        gaming: `
+          <div class="box">
+            <div><span class="highlight">IGN:</span> &#7437;&#7428;&#642; &#665;&#7431;&#618;&#618;&#7424;</div>
+            <div><span class="highlight">UID:</span> 2372515285</div>
+            <div><span class="highlight">GUILD:</span> FELLOWS (Lvl 5)</div>
+            <div><span class="highlight">HUD:</span> 3-Finger Claw + 4th Finger Reload</div>
+          </div>`,
+        sudo: `<span class="err-text">[ACCESS DENIED] Root privileges belong to MDR only.</span>`
+      };
+
+      const bootLines = [
+        'Booting MDR-OS v2.6.11...',
+        'Loading UI modules... [OK]',
+        'Mounting profile: Mudassir Rahman... [OK]',
+        'Type <span class="cmd-text">help</span> or tap a command chip below.'
+      ];
+
+      function stopBootTimers() {
+        bootTimers.forEach((id) => clearTimeout(id));
+        bootTimers = [];
+      }
+
+      function scrollToBottom() {
+        requestAnimationFrame(() => {
+          terminal.scrollTop = terminal.scrollHeight;
+        });
+      }
+
+      function printLine(html) {
+        const div = document.createElement('div');
+        div.className = 'line';
+        div.innerHTML = html;
+        terminal.appendChild(div);
+        scrollToBottom();
+      }
+
+      function startBoot() {
+        stopBootTimers();
+        bootLines.forEach((line, idx) => {
+          const id = setTimeout(() => {
+            printLine(`<span class="dim">${line}</span>`);
+          }, idx * 320);
+          bootTimers.push(id);
+        });
+      }
+
+      function renderHistory() {
+        if (history.length === 0) {
+          printLine('<span class="dim">No commands in history yet.</span>');
+          return;
+        }
+        const rows = history
+          .map((item, idx) => `<div><span class="dim">${idx + 1}.</span> <span class="cmd-text">${escapeHtml(item)}</span></div>`)
+          .join('');
+        printLine(`<div class="box">${rows}</div>`);
+      }
+
+      function runCmd(raw) {
+        const trimmed = raw.trim();
+        if (!trimmed) return;
+
+        const cmd = trimmed.toLowerCase();
+        printLine(`<span class="prompt">guest@mdr:~$</span> ${escapeHtml(trimmed)}`);
+
+        if (cmd === 'clear') {
+          stopBootTimers();
+          terminal.innerHTML = '';
+          history.push(trimmed);
+          historyIndex = history.length;
+          return;
+        }
+
+        if (cmd === 'history') {
+          renderHistory();
+        } else if (Object.prototype.hasOwnProperty.call(commands, cmd)) {
+          printLine(commands[cmd]);
+        } else {
+          printLine(`Command not found: <span class="cmd-text">${escapeHtml(trimmed)}</span>. Try <span class="cmd-text">help</span>.`);
+        }
+
+        history.push(trimmed);
+        historyIndex = history.length;
+      }
+
+      chips.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          runCmd(btn.getAttribute('data-cmd'));
+        });
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          runCmd(input.value);
+          input.value = '';
+        } else if (e.key === 'ArrowUp') {
+          if (history.length > 0 && historyIndex > 0) {
+            e.preventDefault();
+            historyIndex -= 1;
+            input.value = history[historyIndex];
+          }
+        } else if (e.key === 'ArrowDown') {
+          if (history.length > 0) {
+            e.preventDefault();
+            if (historyIndex < history.length - 1) {
+              historyIndex += 1;
+              input.value = history[historyIndex];
+            } else {
+              historyIndex = history.length;
+              input.value = '';
+            }
+          }
+        }
+      });
+
+      terminal.addEventListener('click', () => {
+        if (window.getSelection().toString().length === 0) {
+          input.focus();
+        }
+      });
+
+      if (window.visualViewport) {
+        const syncViewport = () => {
+          document.body.style.height = `${window.visualViewport.height}px`;
+          document.body.style.top = `${window.visualViewport.offsetTop}px`;
+          scrollToBottom();
+        };
+        window.visualViewport.addEventListener('resize', syncViewport);
+        window.visualViewport.addEventListener('scroll', syncViewport);
+      }
+
+      startBoot();
+    })();
+  </script>
+</body>
+</html>
