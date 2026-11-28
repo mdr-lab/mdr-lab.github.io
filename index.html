@@ -149,6 +149,9 @@
       outline: none;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
+    input[type="text"]::placeholder {
+      color: var(--muted);
+    }
     select:focus, input[type="text"]:focus {
       border-color: var(--crimson);
       box-shadow: 0 0 0 3px var(--crimson-glow);
@@ -359,10 +362,10 @@
 
       <label class="field-label" for="ram">Android RAM Tier</label>
       <select id="ram">
-        <option value="2">2 GB RAM (199 Gen / 176 Red Dot)</option>
-        <option value="4" selected>4 GB RAM (197 Gen / 175 Red Dot)</option>
-        <option value="6">6 GB RAM (194 Gen / 170 Red Dot)</option>
-        <option value="8">8 GB / 12 GB+ RAM (Flagship Smooth)</option>
+        <option value="2">2 GB RAM</option>
+        <option value="4" selected>4 GB RAM</option>
+        <option value="6">6 GB RAM</option>
+        <option value="8">8 GB / 12 GB+ RAM</option>
       </select>
 
       <label class="field-label" for="fingers">Finger Claw Setup</label>
@@ -418,10 +421,10 @@
         <button type="button" class="swatch-btn swatch-clear" id="clear-bio">Clear</button>
       </div>
 
-      <input type="text" id="bio-input" maxlength="100" value="[FFD700]FELLOWS [FFFFFF]| MDR" autocomplete="off" spellcheck="false">
+      <input type="text" id="bio-input" maxlength="100" value="" placeholder="Type your bio here" autocomplete="off" spellcheck="false">
       <div class="bio-bar">
         <span id="bio-status">Free Fire profile bio limit: 50</span>
-        <span id="bio-count">29 / 50</span>
+        <span id="bio-count">0 / 50</span>
       </div>
 
       <div class="preview-box">
@@ -522,7 +525,7 @@
 
       function renderBioPreview(raw) {
         if (!raw) {
-          bioPreview.innerHTML = '<span style="color:var(--muted);font-weight:500;">Empty bio — tap a color or type text</span>';
+          bioPreview.innerHTML = '<span style="color:var(--muted);font-weight:500;">Type your bio here</span>';
           return;
         }
         const parts = raw.split(/(\[[0-9A-Fa-f]{6}\])/g);
@@ -541,7 +544,7 @@
             }
           }
         }
-        bioPreview.innerHTML = html || '<span style="color:var(--muted);font-weight:500;">Color tags ready — add text</span>';
+        bioPreview.innerHTML = html || '<span style="color:var(--muted);font-weight:500;">Type your bio here</span>';
       }
 
       function fallbackCopy(str) {
