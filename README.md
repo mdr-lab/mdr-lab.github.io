@@ -1,1 +1,1 @@
-# mdr-terminal.github.io
+# mdr-lab.github.io
